@@ -1,25 +1,81 @@
 import jwt
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import os
 import secrets
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.backends import default_backend
 
 class JWTHandler:
-    def __init__(self):
-        # In production, use proper key management
-        self.issuer_private_key = os.getenv('ISSUER_PRIVATE_KEY', self._generate_private_key())
-        self.issuer_public_key = os.getenv('ISSUER_PUBLIC_KEY', self._generate_public_key())
+    def __init__(self, key_dir="keys"):
+        self.key_dir = key_dir
+        os.makedirs(key_dir, exist_ok=True)
         self.algorithm = 'RS256'
+        self.private_key = self._load_or_generate_private_key()
+        self.public_key = self._load_or_generate_public_key()
     
-    def _generate_private_key(self):
-        """Generate a private key for demo purposes"""
-        # In production, use proper RSA key generation
-        return secrets.token_urlsafe(32)
+    def _load_or_generate_private_key(self):
+        """Load or generate RSA private key"""
+        private_key_path = os.path.join(self.key_dir, 'jwt_private_key.pem')
+        
+        if os.path.exists(private_key_path):
+            with open(private_key_path, 'rb') as f:
+                return serialization.load_pem_private_key(f.read(), password=None, backend=default_backend())
+        
+        # Generate new RSA private key
+        private_key = rsa.generate_private_key(
+            public_exponent=65537,
+            key_size=2048,
+            backend=default_backend()
+        )
+        
+        # Save to file
+        pem = private_key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption()
+        )
+        with open(private_key_path, 'wb') as f:
+            f.write(pem)
+        
+        return private_key
     
-    def _generate_public_key(self):
-        """Generate a public key for demo purposes"""
-        # In production, use proper RSA key generation
-        return secrets.token_urlsafe(32)
+    def _load_or_generate_public_key(self):
+        """Load or generate RSA public key"""
+        public_key_path = os.path.join(self.key_dir, 'jwt_public_key.pem')
+        
+        if os.path.exists(public_key_path):
+            with open(public_key_path, 'rb') as f:
+                return serialization.load_pem_public_key(f.read(), backend=default_backend())
+        
+        # Extract public key from private key
+        public_key = self.private_key.public_key()
+        
+        # Save to file
+        pem = public_key.public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo
+        )
+        with open(public_key_path, 'wb') as f:
+            f.write(pem)
+        
+        return public_key
+    
+    def _get_private_key_pem(self):
+        """Get private key in PEM format for JWT encoding"""
+        return self.private_key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption()
+        )
+    
+    def _get_public_key_pem(self):
+        """Get public key in PEM format for JWT verification"""
+        return self.public_key.public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo
+        )
     
     def create_claim_token(self, claim_data, issuer_name, expiration_hours=24):
         """
@@ -33,23 +89,25 @@ class JWTHandler:
         Returns:
             str: Signed JWT token
         """
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         expiration = now + timedelta(hours=expiration_hours)
         
+        # Build the payload with individual fields from claim_data
+        # claim_data now contains individual fields as top-level items
         payload = {
-            'claim': claim_data.get('claim_type'),
-            'issuer': issuer_name,
+            'claim_type': claim_data.get('claim_type'),
             'iss': issuer_name,  # issuer
-            'sub': claim_data.get('subject_id'),  # subject (user ID)
             'iat': int(now.timestamp()),  # issued at
-            'exp': int(expiration.timestamp()),  # expiration
-            'claim_data': claim_data,
-            'jti': secrets.token_urlsafe(16)  # JWT ID for uniqueness
+            'exp': int(expiration.timestamp())  # expiration
         }
         
-        # For demo purposes, we'll use HMAC instead of RSA
-        # In production, use proper RSA signing
-        token = jwt.encode(payload, self.issuer_private_key, algorithm='HS256')
+        # Add all other fields from claim_data (excluding claim_type which is already added)
+        for key, value in claim_data.items():
+            if key != 'claim_type':  # Skip claim_type as it's already added
+                payload[key] = value
+        
+        # Sign with RSA private key
+        token = jwt.encode(payload, self._get_private_key_pem(), algorithm=self.algorithm)
         
         return token
     
@@ -64,18 +122,18 @@ class JWTHandler:
             dict: Decoded and verified token payload, or None if invalid
         """
         try:
-            # Decode and verify the token
+            # Decode and verify the token using RSA public key
             payload = jwt.decode(
                 token, 
-                self.issuer_private_key,  # In production, use public key
-                algorithms=['HS256']
+                self._get_public_key_pem(),  # Use public key for verification
+                algorithms=[self.algorithm]
             )
             
             # Additional validation
-            if not payload.get('claim'):
+            if not payload.get('claim_type'):
                 return None
             
-            if not payload.get('issuer'):
+            if not payload.get('iss'):
                 return None
             
             return payload
@@ -116,7 +174,7 @@ class JWTHandler:
         Returns:
             str: Signed JWT token for document access
         """
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         expiration = now + timedelta(hours=1)  # Short-lived access token
         
         payload = {
@@ -125,11 +183,10 @@ class JWTHandler:
             'requester': requester_id,
             'issuer': issuer_name,
             'iat': int(now.timestamp()),
-            'exp': int(expiration.timestamp()),
-            'jti': secrets.token_urlsafe(16)
+            'exp': int(expiration.timestamp())
         }
         
-        token = jwt.encode(payload, self.issuer_private_key, algorithm='HS256')
+        token = jwt.encode(payload, self._get_private_key_pem(), algorithm=self.algorithm)
         return token
     
     def verify_access_token(self, token):
@@ -145,8 +202,8 @@ class JWTHandler:
         try:
             payload = jwt.decode(
                 token,
-                self.issuer_private_key,
-                algorithms=['HS256']
+                self._get_public_key_pem(),
+                algorithms=[self.algorithm]
             )
             
             if payload.get('access_type') != 'document':

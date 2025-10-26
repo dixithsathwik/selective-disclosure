@@ -49,7 +49,7 @@
     <!-- Navigation -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
         <div class="container">
-            <a class="navbar-brand" href="#">
+            <a class="navbar-brand" href="/">
                 <i class="fas fa-shield-alt me-2"></i>
                 Selective Disclosure
             </a>
@@ -59,13 +59,17 @@
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav ms-auto">
                     <li class="nav-item">
-                        <a class="nav-link" href="#upload">Upload Document</a>
+                        <a class="nav-link" href="/">Home</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#verify">Verify Claim</a>
+                        <a class="nav-link" href="/issuer">
+                            <i class="fas fa-upload me-1"></i>Issuer
+                        </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="#about">About</a>
+                        <a class="nav-link" href="/verifier">
+                            <i class="fas fa-check-circle me-1"></i>Verifier
+                        </a>
                     </li>
                 </ul>
             </div>
@@ -82,14 +86,14 @@
                         Upload documents, get verified claims, and share only what's necessary. 
                         Your privacy is protected with end-to-end encryption and decentralized storage.
                     </p>
-                    <div class="d-flex gap-3">
-                        <button class="btn btn-light btn-lg" onclick="scrollToSection('upload')">
-                            <i class="fas fa-upload me-2"></i>Upload Document
-                        </button>
-                        <button class="btn btn-outline-light btn-lg" onclick="scrollToSection('verify')">
-                            <i class="fas fa-check-circle me-2"></i>Verify Claim
-                        </button>
-                    </div>
+                                         <div class="d-flex gap-3">
+                         <a href="/issuer" class="btn btn-light btn-lg">
+                             <i class="fas fa-upload me-2"></i>Issuer Portal
+                         </a>
+                         <a href="/verifier" class="btn btn-outline-light btn-lg">
+                             <i class="fas fa-check-circle me-2"></i>Verifier Portal
+                         </a>
+                     </div>
                 </div>
                 <div class="col-lg-6">
                     <div class="text-center">
@@ -135,158 +139,7 @@
         </div>
     </section>
 
-    <!-- Document Upload Section -->
-    <section id="upload" class="py-5 bg-light">
-        <div class="container">
-            <div class="row">
-                <div class="col-lg-8 mx-auto">
-                    <h2 class="text-center mb-5">Upload Document for Verification</h2>
-                    
-                    <div class="card">
-                        <div class="card-body">
-                            <form id="uploadForm">
-                                <div class="mb-3">
-                                    <label for="documentType" class="form-label">Document Type</label>
-                                    <select class="form-select" id="documentType" required>
-                                        <option value="">Select document type</option>
-                                        <option value="degree_certificate">Degree Certificate</option>
-                                        <option value="id_card">ID Card</option>
-                                        <option value="passport">Passport</option>
-                                        <option value="driver_license">Driver's License</option>
-                                    </select>
-                                </div>
-                                
-                                <div class="mb-3">
-                                    <label for="userId" class="form-label">User ID</label>
-                                    <input type="text" class="form-control" id="userId" placeholder="Enter your user ID" required>
-                                </div>
-                                
-                                <div class="mb-3">
-                                    <label for="documentFile" class="form-label">Document File</label>
-                                    <div class="upload-area position-relative" id="uploadArea">
-                                        <i class="fas fa-cloud-upload-alt fa-3x text-muted mb-3"></i>
-                                        <p class="mb-2">Drag and drop your document here, or click to browse</p>
-                                        <p class="text-muted small">Supported formats: PDF, JPG, JPEG, PNG</p>
-                                        <input type="file" class="position-absolute top-0 start-0 w-100 h-100 opacity-0" id="documentFile" accept=".pdf,.jpg,.jpeg,.png" style="cursor: pointer;" required>
-                                    </div>
-                                </div>
-                                
-                                <div class="d-grid">
-                                    <button type="submit" class="btn btn-primary btn-lg">
-                                        <i class="fas fa-upload me-2"></i>Upload and Verify
-                                    </button>
-                                </div>
-                            </form>
-                            
-                            <div id="uploadResult" class="mt-4" style="display: none;">
-                                <div class="alert alert-success">
-                                    <h5><i class="fas fa-check-circle me-2"></i>Document Verified Successfully!</h5>
-                                    <p class="mb-2">Document ID: <span id="documentId" class="fw-bold"></span></p>
-                                    <p class="mb-2">IPFS CID: <span id="documentCid" class="fw-bold"></span></p>
-                                    <button class="btn btn-success" onclick="generateClaims()">
-                                        <i class="fas fa-certificate me-2"></i>Generate Claim Tokens
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Claim Generation Section -->
-    <section id="claims" class="py-5" style="display: none;">
-        <div class="container">
-            <div class="row">
-                <div class="col-lg-8 mx-auto">
-                    <h2 class="text-center mb-5">Generate Claim Tokens</h2>
-                    
-                    <div class="card">
-                        <div class="card-body">
-                            <form id="claimsForm">
-                                <div class="mb-3">
-                                    <label for="claimType" class="form-label">Claim Type</label>
-                                    <select class="form-select" id="claimType" required>
-                                        <option value="">Select claim type</option>
-                                        <option value="degree_verified">Degree Verified</option>
-                                        <option value="age_verified">Age Verified (18+)</option>
-                                        <option value="identity_verified">Identity Verified</option>
-                                    </select>
-                                </div>
-                                
-                                <div class="mb-3">
-                                    <label for="subjectId" class="form-label">Subject ID</label>
-                                    <input type="text" class="form-control" id="subjectId" placeholder="Enter subject ID" required>
-                                </div>
-                                
-                                <div class="d-grid">
-                                    <button type="submit" class="btn btn-success btn-lg">
-                                        <i class="fas fa-certificate me-2"></i>Generate Token
-                                    </button>
-                                </div>
-                            </form>
-                            
-                            <div id="tokenResult" class="mt-4" style="display: none;">
-                                <div class="alert alert-info">
-                                    <h5><i class="fas fa-key me-2"></i>Claim Token Generated</h5>
-                                    <div class="token-display mt-3">
-                                        <strong>Token:</strong><br>
-                                        <span id="claimToken" class="text-break"></span>
-                                    </div>
-                                    <button class="btn btn-outline-primary mt-3" onclick="copyToken()">
-                                        <i class="fas fa-copy me-2"></i>Copy Token
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Claim Verification Section -->
-    <section id="verify" class="py-5 bg-light">
-        <div class="container">
-            <div class="row">
-                <div class="col-lg-8 mx-auto">
-                    <h2 class="text-center mb-5">Verify Claim Token</h2>
-                    
-                    <div class="card">
-                        <div class="card-body">
-                            <form id="verifyForm">
-                                <div class="mb-3">
-                                    <label for="verifyToken" class="form-label">Claim Token</label>
-                                    <textarea class="form-control" id="verifyToken" rows="4" placeholder="Paste the JWT token here" required></textarea>
-                                </div>
-                                
-                                <div class="mb-3">
-                                    <label for="requiredClaim" class="form-label">Required Claim (Optional)</label>
-                                    <input type="text" class="form-control" id="requiredClaim" placeholder="e.g., degree_verified">
-                                </div>
-                                
-                                <div class="d-grid">
-                                    <button type="submit" class="btn btn-warning btn-lg">
-                                        <i class="fas fa-check-circle me-2"></i>Verify Claim
-                                    </button>
-                                </div>
-                            </form>
-                            
-                            <div id="verifyResult" class="mt-4" style="display: none;">
-                                <div class="alert" id="verifyAlert">
-                                    <h5 id="verifyTitle"></h5>
-                                    <div id="verifyDetails"></div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- About Section -->
+         <!-- About Section -->
     <section id="about" class="py-5">
         <div class="container">
             <div class="row">
